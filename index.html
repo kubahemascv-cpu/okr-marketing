@@ -182,7 +182,7 @@ function actKrs(level){return D.krs.filter(function(k){return k.status==='Aktif'
 function kidsOf(id){return D.krs.filter(function(k){return k.status==='Aktif'&&k.parentId===id;});}
 function krById(id){return D.krs.filter(function(k){return k.id===id;})[0]||null;}
 function objOf(mid){var id=mid?'obj_'+mid:'obj_co';return (D.objectives.filter(function(o){return o.id===id;})[0]||{}).teks||'';}
-function canEdit(k){if(isMgr())return true;var m=me();return !!(m&&m.status==='Aktif'&&m.akses!=='Manager'&&k.ownerId===m.id);}
+function canEdit(k){if(isMgr())return true;if(k.level==='PERUSAHAAN')return false;var m=me();return !!(m&&m.status==='Aktif'&&m.akses!=='Manager'&&k.ownerId===m.id);}
 function avatar(id,sz){var m=mem(id),i=m?D.members.indexOf(m):0;sz=sz||26;
   return '<span class="av" style="width:'+sz+'px;height:'+sz+'px;font-size:'+Math.round(sz*0.46)+'px;background:'+AVC[i%AVC.length]+'">'+esc(m?m.nama.charAt(0).toUpperCase():'?')+'</span>';}
 function perF(){var p=D.periode;if(!p||!p.mulai||!p.selesai)return null;var tot=dDiff(p.selesai,p.mulai);if(tot<=0)return null;return clamp(dDiff(today(),p.mulai)/tot,0,1);}
@@ -260,7 +260,7 @@ function krRow(k,mode){ // mode: 'top' (perusahaan), 'kid' (anak), 'own' (di hal
   if(mode==='own'&&k.parentId){var pk=krById(k.parentId);if(pk&&pk.status==='Aktif')sub='Menopang: '+esc(pk.teks);}
   if(mode==='own'&&!k.parentId)sub='Belum menopang KR perusahaan';
   if(k.updAt&&/^\d{4}-\d{2}-\d{2}/.test(k.updAt)){var ub=mem(k.updBy);sub+=(sub?' · ':'')+'diisi '+dLabel(k.updAt.slice(0,10))+(ub?' oleh '+esc(ub.nama):'');}
-  var ownerBtn=o?'<button class="own" onclick="goMember(\''+o.id+'\')">'+avatar(o.id,26)+'<span>'+esc(o.nama)+(o.status!=='Aktif'?' (arsip)':'')+'</span></button>':'<span class="mut sm">—</span>';
+  var ownerBtn=k.level==='PERUSAHAAN'?'<span class="own"><span class="av" style="width:26px;height:26px;font-size:11px;background:linear-gradient(135deg,var(--m),#F05AA6)">KE</span><span>Perusahaan</span></span>':o?'<button class="own" onclick="goMember(\''+o.id+'\')">'+avatar(o.id,26)+'<span>'+esc(o.nama)+(o.status!=='Aktif'?' (arsip)':'')+'</span></button>':'<span class="mut sm">—</span>';
   var lbl=statLabel(k);
   return '<div class="r'+(mode==='kid'?' kid':'')+'" data-kr="'+k.id+'">'+
     '<span class="c">'+(kc.length?'<button class="chev" aria-label="Buka atau tutup KR anggota" onclick="tg(\''+k.id+'\')">'+(S.open[k.id]?'▾':'▸')+'</button>':'')+'</span>'+
@@ -359,7 +359,7 @@ function saveCatatan(){
 function openUpd(id){
   var k=krById(id);if(!k||!canEdit(k))return;S.ukr=id;
   showModal('<div style="font-size:12px" class="hd">Update nilai</div><div style="font-weight:800;font-size:16px;line-height:1.35;margin:4px 0 4px">'+esc(k.teks)+'</div>'+
-    '<div class="mut sm" style="margin-bottom:12px">Nilai sekarang: <b style="color:var(--ink)">'+fmtV(k.nilai,k.satuan)+'</b> · Target: <b style="color:var(--ink)">'+fmtV(k.target,k.satuan)+'</b>'+(k.awal?' · Awal: '+fmtV(k.awal,k.satuan):'')+'</div>'+
+    (k.level==='PERUSAHAAN'?'<div class="sm" style="margin-bottom:6px;color:var(--m);font-weight:700">KR Perusahaan · hanya Manager yang mengisi</div>':'')+'<div class="mut sm" style="margin-bottom:12px">Nilai sekarang: <b style="color:var(--ink)">'+fmtV(k.nilai,k.satuan)+'</b> · Target: <b style="color:var(--ink)">'+fmtV(k.target,k.satuan)+'</b>'+(k.awal?' · Awal: '+fmtV(k.awal,k.satuan):'')+'</div>'+
     '<label class="lbl" for="uv">Nilai terbaru ('+esc(k.satuan)+') — angka penuh, mis. 1500000 atau 12,5</label>'+
     '<input class="inp bigin" id="uv" inputmode="decimal" autocomplete="off" value="'+esc(numStr(k.nilai))+'" oninput="updPrev()">'+
     '<div id="uprev" style="margin:10px 0 12px;min-height:24px"></div>'+
@@ -406,7 +406,7 @@ function pks(b,i,f,v){ // perubahan yang mengubah struktur tampilan
 }
 function psel(b){P.sel=b;render();}
 function padd(b){
-  var k={id:'new_'+uid('k'),teks:'',awal:'',target:'',satuan:'',parentId:'',ownerId:b==='co'?S.who:b,del:false,oth:false};
+  var k={id:'new_'+uid('k'),teks:'',awal:'',target:'',satuan:'',parentId:'',ownerId:b==='co'?'':b,del:false,oth:false};
   P.blocks[b].krs.push(k);pDirty();render();
   setTimeout(function(){var a=document.querySelectorAll('[data-kt]');if(a.length)a[a.length-1].focus();},40);
 }
@@ -425,7 +425,7 @@ function pkRow(b,i,k){
   var co=b==='co',sv=(k.oth||(k.satuan&&PRESETS.indexOf(k.satuan)<0))?'__o':(k.satuan||'');
   var ms=actMembers(),cos=P.blocks.co.krs.filter(function(c){return !c.del;});
   var extra;
-  if(co)extra='<label class="lbl">Pemilik KR</label><select class="sel" onchange="pks(\''+b+'\','+i+',\'ownerId\',this.value)">'+ms.map(function(m){return '<option value="'+m.id+'"'+(m.id===k.ownerId?' selected':'')+'>'+esc(m.nama)+'</option>';}).join('')+'</select>';
+  if(co)extra='<label class="lbl">Pemilik KR</label><div class="inp" style="display:flex;align-items:center;gap:8px;background:var(--mx)"><span class="av" style="width:22px;height:22px;font-size:9px;background:linear-gradient(135deg,var(--m),#F05AA6)">KE</span>Perusahaan <span class="mut sm" style="font-weight:500">· nilai diisi Manager</span></div>';
   else extra='<label class="lbl">Menopang KR perusahaan</label><select class="sel" onchange="pks(\''+b+'\','+i+',\'parentId\',this.value)"><option value="">— belum menopang —</option>'+cos.map(function(c,j){return '<option value="'+c.id+'"'+(c.id===k.parentId?' selected':'')+'>'+esc(c.teks.trim()?c.teks.slice(0,70):'(KR baru #'+(j+1)+')')+'</option>';}).join('')+'</select>';
   var dis=k.del?' style="opacity:.45"':'';
   return '<div class="pk"'+dis+'>'+
@@ -441,7 +441,7 @@ function pkRow(b,i,k){
 function vPlans(){
   planSync();
   var ms=actMembers(),b=P.sel,blk=P.blocks[b],isCo=b==='co',cur=mem(b);
-  var h='<div class="vhead"><div class="t">Plans</div><div class="s">Hanya Manager yang bisa mengisi · perubahan baru tersimpan setelah klik “Simpan semua”</div></div>';
+  var h='<div class="vhead"><div class="t">Plans</div><div class="s">Hanya Manager yang bisa mengisi · KR Perusahaan nilainya diisi Manager, KR Manager sendiri ada di tab namanya · simpan lewat “Simpan semua”</div></div>';
   h+='<div class="card pad"><div class="hd" style="margin-bottom:8px">Periode OKR</div><div class="grid2" style="max-width:520px"><div><label class="lbl" for="pm1">Mulai</label><input class="inp" type="date" id="pm1" value="'+esc(P.per.mulai)+'" oninput="pper(\'mulai\',this.value)"></div><div><label class="lbl" for="pm2">Selesai</label><input class="inp" type="date" id="pm2" value="'+esc(P.per.selesai)+'" oninput="pper(\'selesai\',this.value)"></div></div><div class="mut sm" style="margin-top:8px">Periode dipakai untuk menilai apakah capaian KR “Aman”, “Waspada”, atau “Tertinggal”.</div></div>';
   h+='<div class="ptabs">'+['co'].concat(ms.map(function(m){return m.id;})).map(function(x){return '<button class="'+(x===b?'on':'')+'" onclick="psel(\''+x+'\')">'+(x==='co'?'Perusahaan':esc(mem(x).nama))+(blockIncomplete(x)?'<i title="Belum lengkap"></i>':'')+'</button>';}).join('')+'</div>';
   h+='<div class="card"><div class="obj">'+(isCo?'<span class="pill">◎</span>':avatar(b,40))+'<div style="flex:1;min-width:0"><div class="hd">'+(isCo?'Objective perusahaan':'Objective '+esc(cur.nama)+' · '+esc(cur.posisi||'—'))+'</div>'+
@@ -465,7 +465,7 @@ function savePlans(){
       var aw=k.awal.trim()===''?'':parseNum(k.awal);if(aw===null){err=nm+': nilai awal harus angka atau kosong';return;}
       if((aw===''?0:aw)===tg){err=nm+': target tidak boleh sama dengan nilai awal';return;}
       if(!k.satuan.trim()){err=nm+': satuan belum dipilih';return;}
-      krs.push({id:k.id,level:b==='co'?'PERUSAHAAN':'ANGGOTA',ownerId:b==='co'?k.ownerId:b,teks:k.teks.trim(),awal:aw,target:tg,satuan:k.satuan.trim(),parentId:b==='co'?'':k.parentId,urutan:++order});
+      krs.push({id:k.id,level:b==='co'?'PERUSAHAAN':'ANGGOTA',ownerId:b==='co'?'':b,teks:k.teks.trim(),awal:aw,target:tg,satuan:k.satuan.trim(),parentId:b==='co'?'':k.parentId,urutan:++order});
     });
   });
   if(err){toast(err,true);return;}
@@ -492,7 +492,7 @@ function vSet(){
   });
   h+='<div class="mrow" style="background:var(--mx)"><div class="who2"><span class="pill">＋</span><div style="flex:1"><label class="lbl" for="nn">Anggota baru · nama</label><input class="inp" id="nn" maxlength="30" placeholder="mis. Budi"></div></div><div><label class="lbl" for="np">Posisi</label><input class="inp" id="np" maxlength="60" placeholder="mis. Admin Marketplace"></div><div></div><div class="acts"><button class="btn sm2" onclick="addMem()">Tambah anggota</button></div></div></div>';
   if(arch.length){h+='<div class="card"><div class="pad"><b>Anggota diarsipkan</b></div>'+arch.map(function(m){return '<div class="mrow arch"><div class="who2">'+avatar(m.id,34)+'<div><b>'+esc(m.nama)+'</b><div class="mut sm">'+esc(m.posisi||'—')+'</div></div></div><div></div><div></div><div class="acts"><button class="btn o sm2" onclick="archMem(\''+m.id+'\',false)">Pulihkan</button></div></div>';}).join('')+'</div>';}
-  if(archKr.length){h+='<div class="card"><div class="pad"><b>Key Result diarsipkan</b><div class="mut sm">Disembunyikan dari Overview dan Orang. Pulihkan jika terhapus tidak sengaja.</div></div>'+archKr.map(function(k){var o=mem(k.ownerId);return '<div class="mrow arch"><div class="who2"><div><b>'+esc(k.teks)+'</b><div class="mut sm">'+(k.level==='PERUSAHAAN'?'Perusahaan':'Anggota')+' · '+esc(o?o.nama:'—')+' · target '+fmtV(k.target,k.satuan)+'</div></div></div><div></div><div></div><div class="acts"><button class="btn o sm2" onclick="restoreKr(\''+k.id+'\')">Pulihkan</button></div></div>';}).join('')+'</div>';}
+  if(archKr.length){h+='<div class="card"><div class="pad"><b>Key Result diarsipkan</b><div class="mut sm">Disembunyikan dari Overview dan Orang. Pulihkan jika terhapus tidak sengaja.</div></div>'+archKr.map(function(k){var o=k.level==='PERUSAHAAN'?{nama:'Perusahaan'}:mem(k.ownerId);return '<div class="mrow arch"><div class="who2"><div><b>'+esc(k.teks)+'</b><div class="mut sm">'+(k.level==='PERUSAHAAN'?'Perusahaan':'Anggota')+' · '+esc(o?o.nama:'—')+' · target '+fmtV(k.target,k.satuan)+'</div></div></div><div></div><div></div><div class="acts"><button class="btn o sm2" onclick="restoreKr(\''+k.id+'\')">Pulihkan</button></div></div>';}).join('')+'</div>';}
   h+='<div class="card danger-z pad"><b style="font-size:16px;color:var(--bad)">Reset OKR berjalan</b><div class="sm" style="margin:6px 0 12px">Menghapus <b>permanen</b> semua Objective, Key Result, riwayat nilai, catatan mingguan, dan periode. Anggota tim tetap ada. Tidak ada arsip dan tidak bisa dibatalkan.</div>'+
     '<label class="lbl" for="rsin">Ketik RESET untuk membuka tombolnya</label><div class="row" style="max-width:420px"><input class="inp" id="rsin" autocomplete="off" placeholder="RESET" oninput="$(\'rsbtn\').disabled=this.value!==\'RESET\'"><button class="btn danger sm2" id="rsbtn" disabled onclick="doReset()">Hapus OKR</button></div></div>';
   return h;
