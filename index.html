@@ -704,24 +704,24 @@ function rvRow(k,pc,needHint,idx){
 }
 function vReview(){
   var per=D.periode,R=rvRange();
-  var h='<div class="vhead"><div class="t">Review</div><div class="s">Minggu ini kita on track, kurang, atau over?</div></div>';
+  var h='<div class="vhead"><div class="t">Review</div><div class="s">Performa KR anggota pekan ini: on track, kurang, atau over? KR perusahaan dilihat di Overview.</div></div>';
   if(!per.mulai||!per.selesai){
     return h+'<div class="card pad" style="text-align:center;padding:36px 20px"><b style="font-size:17px">Periode OKR belum diatur</b><div class="mut sm" style="margin:6px 0 14px">Review butuh tanggal mulai dan selesai untuk menghitung ritme yang seharusnya.</div>'+(isMgr()?'<button class="btn" onclick="goTab(\'pl\')">Atur di Plans</button>':'<div class="sm">Minta Manager mengaturnya di tab Plans.</div>')+'</div>';
   }
   var w=R.w,wkEnd=addD(w,6);
   h+='<div class="wk"><button aria-label="Minggu sebelumnya" onclick="rvGo(-1)"'+(w<=R.minW?' disabled':'')+'>‹</button><div><b>'+(pd(w).getMonth()===pd(wkEnd).getMonth()?pd(w).getDate():pd(w).getDate()+' '+MONTH_ID[pd(w).getMonth()].slice(0,3))+' – '+dLabel(wkEnd)+'</b><small>data sampai '+dLabel(R.E)+'</small></div><button aria-label="Minggu berikutnya" onclick="rvGo(1)"'+(w>=R.maxW?' disabled':'')+'>›</button></div>';
-  var co=actKrs('PERUSAHAAN'),all=co.concat(actKrs('ANGGOTA')),P={};
+  var all=actKrs('ANGGOTA'),P={};   // Review hanya KR anggota (turunan). KR perusahaan hanya di Overview.
   all.forEach(function(k){P[k.id]=paceOf(k,R.E,w);});
-  if(!all.length)return h+'<div class="card pad mut sm">Belum ada Key Result. Manager mengisinya di tab Plans.</div>';
+  if(!all.length)return h+'<div class="card pad mut sm">Belum ada KR anggota. Manager mengisinya di tab Plans.</div>';
   if(today()<per.mulai){
     h+='<div class="vb v-na"><div class="big">PERIODE BELUM MULAI</div><div class="sub">Mulai '+dLabel(per.mulai)+'. Sebelum itu target pekan masih sama dengan nilai awal, jadi belum ada KR yang dinilai on track atau tertinggal. Di bawah ini posisi saat ini.</div></div>';
     return h+'<div class="card"><div class="rvt">Posisi saat ini · '+all.length+'</div>'+all.map(function(k,i){return rvRow(k,P[k.id],false,i);}).join('')+'</div>';
   }
-  var cp=avgTier(co.map(function(k){return P[k.id];}));
+  var cp=avgTier(all.map(function(k){return P[k.id];}));
   var att=all.filter(function(k){return P[k.id].st==='warn'||P[k.id].st==='bad';}).sort(function(a,b){return P[a.id].r-P[b.id].r;});
   var good=all.filter(function(k){var s=P[k.id].st;return s==='ok'||s==='over'||s==='done';}).sort(function(a,b){return P[b.id].r-P[a.id].r;});
   var none=all.filter(function(k){return P[k.id].st==='na';});
-  var VT={over:['OVER','Lebih cepat dari rencana.'],done:['TERCAPAI','Target perusahaan sudah tercapai.'],ok:['ON TRACK','Sesuai rencana.'],warn:['KURANG KENCANG','Agak lambat, ritmenya perlu dinaikkan.'],bad:['JAUH TERTINGGAL','Jauh dari rencana, perlu keputusan minggu ini.']};
+  var VT={over:['OVER','Lebih cepat dari rencana.'],done:['TERCAPAI','KR anggota yang terisi sudah tercapai.'],ok:['ON TRACK','Sesuai rencana.'],warn:['KURANG KENCANG','Agak lambat, ritmenya perlu dinaikkan.'],bad:['JAUH TERTINGGAL','Jauh dari rencana, perlu keputusan minggu ini.']};
   var vs=cp?cp.st:'na',cls=vs==='done'?'ok':vs;
   h+='<div class="vb v-'+cls+'">';
   if(cp){
