@@ -309,17 +309,22 @@ function paceOf(k,E,ws){
   var vE=valAt(k,E);if(vE==null)return {st:'na',why:'nilai'};
   var aw=k.awal||0,span=k.target-aw;if(!span)return {st:'na',why:'nilai'};
   var rp=(vE-aw)/span,p=clamp(rp,0,1),f=clamp(dDiff(E,per.mulai)/total,0,1),pre=today()<per.mulai,st=pre?'pre':rp<0?'bad':tierOf(p,f);
-  var tw=aw+span*f,sg=span>0?1:-1,ahead=(vE-tw)*sg;           // tw = target pekan ini (satuan asli); ahead > 0 = lebih cepat dari rencana
+  var tw=aw+span*f,sg=span>0?1:-1,ahead=(vE-tw)*sg;
+  var we=addD(ws,6);if(we>per.selesai)we=per.selesai;
+  var fW=clamp(dDiff(we,per.mulai)/total,0,1),tww=aw+span*fW,toWk=(tww-vE)*sg;   // tww = target di AKHIR pekan (yang harus dicapai pekan ini); toWk > 0 = masih kurang           // tw = target pekan ini (satuan asli); ahead > 0 = lebih cepat dari rencana
   var vS=valAt(k,addD(ws,-1)),base=vS==null?aw:vS,gain=vE-base,req=span/(total/7),sp=gain/req;  // gain & req bertanda: naik (+) atau turun (−)
   var upd=D.riwayat.some(function(x){return x.krId===k.id&&ymd(x.t)>=ws&&ymd(x.t)<=E;});
   var wl=dDiff(per.selesai,E)/7,need=wl>0?(k.target-vE)/wl:null;
   if(need!=null&&need*span<=0)need=null;                      // sudah lewat target / tak perlu gerak lagi
   var spt=!upd?'stale':sp>=1.3?'fast':sp>=0.7?'ok':sp>0?'slow':'flat';
-  return {st:st,pre:pre,p:p,f:f,r:ratioR(p,f),vE:vE,gain:gain,req:req,upd:upd,need:need,wl:wl,spt:spt,tw:tw,ahead:ahead,worse:rp<0,down:span<0,aw:aw};
+  return {st:st,pre:pre,p:p,f:f,r:ratioR(p,f),vE:vE,gain:gain,req:req,upd:upd,need:need,wl:wl,spt:spt,tw:tw,tww:tww,we:we,toWk:toWk,fW:fW,ahead:ahead,worse:rp<0,down:span<0,aw:aw};
 }
 function fmtD(n,sat){var a=Math.abs(n);return (n<0?'−':'+')+fmtV(a,sat);}
-function mvTxt(n,sat){if(Math.abs(n)<1e-9)return 'tidak bergerak';return (n<0?'turun ':'naik ')+fmtV(rnd(Math.abs(n)),sat);}
-function rnd(x){var a=Math.abs(x);return a>=100?Math.round(x):Math.round(x*10)/10;}
+function mvTxt(n,sat){if(Math.abs(n)<1e-9)return 'tidak bergerak';return (n<0?'turun ':'naik ')+fmtR(Math.abs(n),sat);}
+// Review: semua angka dibulatkan ke bilangan bulat, tanpa desimal/koma. Rupiah ditulis penuh (Rp 1.250.000), bukan "Rp 1,25 jt".
+function fmtR(n,sat){n=Math.round(Number(n));var t=Math.abs(n).toLocaleString('id-ID'),sg=n<0?'−':'';
+  if(sat==='Rp')return sg+'Rp '+t;if(sat==='%')return sg+t+'%';return sg+t+' '+sat;}
+function tgtR(k){return (isDown(k)?'≤ ':'')+fmtR(k.target,k.satuan);}
 // ═════════════ BARIS KR ═════════════
 function krRow(k,mode,last){ // mode: 'top' (perusahaan), 'kid' (anak), 'own' (di halaman orang)
   var p=prog(k),st=stat(k),kc=mode==='top'?kidsOf(k.id):[],canU=canEdit(k),o=mem(k.ownerId);
@@ -652,9 +657,9 @@ function avgTier(ps){
   return {st:tierOf(m,f),p:m,f:f,r:m/Math.max(f,0.1),n:v.length};
 }
 function pairTxt(a,b,sat,dn){ // "160 / 140 Chat" (satuan sekali) atau "Rp 260 jt / Rp 233 jt"
-  a=rnd(a);b=rnd(b);
-  if(sat==='Rp'||sat==='%')return '<b>'+fmtV(a,sat)+'</b> / '+(dn?'≤ ':'')+fmtV(b,sat);
-  return '<b>'+fmtN(a)+'</b> / '+(dn?'≤ ':'')+fmtN(b)+' '+esc(sat);
+  a=Math.round(a);b=Math.round(b);
+  if(sat==='Rp'||sat==='%')return '<b>'+fmtR(a,sat)+'</b> / '+(dn?'≤ ':'')+fmtR(b,sat);
+  return '<b>'+a.toLocaleString('id-ID')+'</b> / '+(dn?'≤ ':'')+b.toLocaleString('id-ID')+' '+esc(sat);
 }
 function rvRow(k,pc,needHint,idx){
   var isCo=k.level==='PERUSAHAAN',om=isCo?null:mem(k.ownerId),o=isCo?'Perusahaan':(om?om.nama:'—'),dn=isDown(k),cc=pc.st==='done'?'ok':pc.st==='pre'?'na':pc.st;
@@ -667,32 +672,33 @@ function rvRow(k,pc,needHint,idx){
       '<div class="rvr-bw"><div class="rvr-m">'+(pc.why==='periode'?'periode belum diatur':'belum ada nilai sampai akhir minggu ini')+'</div></div></div>';
   }
   if(pc.pre){
-    var ms=dLabel(D.periode.mulai),hp='<div class="rvr"><div class="rvr-t">'+num+'<div><b>'+esc(k.teks)+'</b><span class="rvd-v"><b>'+fmtV(rnd(pc.vE),k.satuan)+'</b> / '+tgtTxt(k)+' <i>target periode</i></span></div></div>'+chip+own('periode mulai '+ms)+
+    var ms=dLabel(D.periode.mulai),hp='<div class="rvr"><div class="rvr-t">'+num+'<div><b>'+esc(k.teks)+'</b><span class="rvd-v"><b>'+fmtR(pc.vE,k.satuan)+'</b> / '+tgtR(k)+' <i>target periode</i></span></div></div>'+chip+own('periode mulai '+ms)+
       '<div class="rvr-bw"><div class="rvb rvb-pre"><i style="width:'+Math.round(pc.p*100)+'%"></i></div><div class="rvd-p"><b>'+Math.round(pc.p*100)+'%</b><span>mulai '+ms+'</span></div></div>'+
-      '<div class="rvn"><div><small>Sekarang</small><b>'+fmtV(rnd(pc.vE),k.satuan)+'</b><small>'+Math.round(pc.p*100)+'% menuju '+tgtTxt(k)+'</small></div><div><small>Target periode</small><b>'+tgtTxt(k)+'</b><small>s/d '+dLabel(D.periode.selesai)+'</small></div><div><small>Periode mulai</small><b>'+ms+'</b><small>target pekan dihitung sejak itu</small></div></div>'+
+      '<div class="rvn"><div><small>Sekarang</small><b>'+fmtR(pc.vE,k.satuan)+'</b><small>'+Math.round(pc.p*100)+'% menuju '+tgtR(k)+'</small></div><div><small>Target periode</small><b>'+tgtR(k)+'</b><small>s/d '+dLabel(D.periode.selesai)+'</small></div><div><small>Periode mulai</small><b>'+ms+'</b><small>target pekan dihitung sejak itu</small></div></div>'+
       '<div class="rvr-m">Target pekan baru dihitung setelah periode mulai.</div>';
-    if(pc.worse)hp+='<div class="rvr-f bad">Memburuk: nilai sekarang lebih jelek dari nilai awal ('+fmtV(rnd(pc.aw),k.satuan)+').</div>';
+    if(pc.worse)hp+='<div class="rvr-f bad">Memburuk: nilai sekarang lebih jelek dari nilai awal ('+fmtR(pc.aw,k.satuan)+').</div>';
     return hp+'</div>';
   }
-  var ap=Math.abs(pc.ahead),pas=ap<=Math.abs(k.target-pc.aw)*0.005,sel=pas?'Pas rencana':(pc.ahead>0?'+':'−')+fmtV(rnd(ap),k.satuan);
+  var ap=Math.abs(pc.ahead),pas=ap<=Math.abs(k.target-pc.aw)*0.005,sel=pas?'Pas rencana':(pc.ahead>0?'+':'−')+fmtR(ap,k.satuan);
   var selc=pas||pc.ahead>0?'sg':(pc.st==='warn'?'sw':'sb'),selt=pas?'sesuai ritme':pc.ahead>0?'lebih cepat dari rencana':'lebih lambat dari rencana';
-  var dl=pas?'sesuai ritme':(pc.ahead>0?'↑ lebih cepat ':'↓ lebih lambat ')+fmtV(rnd(ap),k.satuan);
+  var dl=pas?'sesuai ritme':(pc.ahead>0?'↑ lebih cepat ':'↓ lebih lambat ')+fmtR(ap,k.satuan);
   var r=Math.abs(pc.req),wk=pc.upd?'minggu ini '+mvTxt(pc.gain,k.satuan):'belum update minggu ini';
   var m=[];
-  if(pc.upd)m.push('minggu ini <b>'+mvTxt(pc.gain,k.satuan)+'</b>'+(r>0?' (ritme rencana '+fmtV(rnd(r),k.satuan)+'/minggu)':''));else m.push('belum update minggu ini');
+  if(pc.upd)m.push('minggu ini <b>'+mvTxt(pc.gain,k.satuan)+'</b>'+(r>0?' (ritme rencana '+fmtR(r,k.satuan)+'/minggu)':''));else m.push('belum update minggu ini');
+  if(pc.toWk>0.5)m.push('kurang <b>'+fmtR(pc.toWk,k.satuan)+'</b> lagi ke target pekan');else m.push('target pekan sudah terlewati');
   if(needHint&&pc.need!=null)m.push('sisa periode butuh '+mvTxt(pc.need,k.satuan)+' / minggu');
   var h='<div class="rvr"><div class="rvr-t">'+num+'<div><b>'+esc(k.teks)+'</b>'+
-      '<span class="rvd-v" title="Hasil sekarang / target yang harus dicapai pekan ini (s/d '+esc(dLabel(E))+')">'+pairTxt(pc.vE,pc.tw,k.satuan,dn)+' <i>target pekan ini</i></span></div></div>'+chip+own(wk)+
-    '<div class="rvr-bw"><div class="rvb rvb-'+pc.st+'" role="img" aria-label="Capaian '+Math.round(pc.p*100)+'%, seharusnya '+Math.round(pc.f*100)+'%"><i style="width:'+Math.round(pc.p*100)+'%"></i><u style="left:'+Math.round(pc.f*100)+'%"></u></div>'+
+      '<span class="rvd-v" title="Hasil sekarang / target yang harus dicapai di akhir pekan ini ('+esc(dLabel(pc.we))+')">'+pairTxt(pc.vE,pc.tww,k.satuan,dn)+' <i>target pekan ini</i></span></div></div>'+chip+own(wk)+
+    '<div class="rvr-bw"><div class="rvb rvb-'+pc.st+'" title="Garis = posisi seharusnya sampai hari ini ('+Math.round(pc.f*100)+'% waktu)" role="img" aria-label="Capaian '+Math.round(pc.p*100)+'%, seharusnya '+Math.round(pc.f*100)+'%"><i style="width:'+Math.round(pc.p*100)+'%"></i><u style="left:'+Math.round(pc.f*100)+'%"></u></div>'+
       '<div class="rvd-p"><b>'+Math.round(pc.p*100)+'%</b><span class="'+selc+'">'+dl+'</span></div></div>'+
     '<div class="rvn">'+
-      '<div><small>Target pekan ini</small><b>'+(dn?'≤ ':'≥ ')+fmtV(rnd(pc.tw),k.satuan)+'</b><small>s/d '+dLabel(E)+' · '+Math.round(pc.f*100)+'% waktu</small></div>'+
-      '<div><small>Sekarang</small><b>'+fmtV(rnd(pc.vE),k.satuan)+'</b><small>'+Math.round(pc.p*100)+'% menuju '+tgtTxt(k)+'</small></div>'+
-      '<div><small>Selisih</small><b class="'+selc+'">'+sel+'</b><small>'+selt+'</small></div>'+
+      '<div><small>Target pekan ini</small><b>'+(dn?'≤ ':'≥ ')+fmtR(pc.tww,k.satuan)+'</b><small>akhir pekan · '+dLabel(pc.we)+'</small></div>'+
+      '<div><small>Sekarang</small><b>'+fmtR(pc.vE,k.satuan)+'</b><small>'+Math.round(pc.p*100)+'% menuju '+tgtR(k)+'</small></div>'+
+      '<div><small>Selisih ritme</small><b class="'+selc+'">'+sel+'</b><small>'+selt+'</small></div>'+
     '</div>'+
     '<div class="rvr-m">'+m.join(' · ')+'</div>';
   var w=krWarn(Object.assign({},k,{nilai:pc.vE}));
-  if(pc.worse)h+='<div class="rvr-f bad">Memburuk: nilai sekarang lebih jelek dari nilai awal ('+fmtV(rnd(pc.aw),k.satuan)+').</div>';
+  if(pc.worse)h+='<div class="rvr-f bad">Memburuk: nilai sekarang lebih jelek dari nilai awal ('+fmtR(pc.aw,k.satuan)+').</div>';
   else if(w==='noawal')h+='<div class="rvr-f warn">Nilai sudah di atas target dan Nilai awal kosong, jadi dihitung tercapai. Kalau KR ini makin kecil makin baik, Manager perlu mengisi Nilai awal di Plans.</div>';
   return h+'</div>';
 }
