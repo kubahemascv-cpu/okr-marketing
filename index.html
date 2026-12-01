@@ -54,6 +54,7 @@ button{cursor:pointer}
 .ring{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.ring b{width:35px;height:35px;background:#fff;border-radius:50%;display:block}
 .mc .v{font-size:21px;font-weight:800;line-height:1.1}.mc .l{font-size:12px;color:var(--mut);margin-top:2px}
 .obj{display:flex;align-items:center;gap:12px;padding:16px}.obj .hd{margin-bottom:3px}.obj b{font-size:17px;line-height:1.35}
+.obj.co{background:linear-gradient(120deg,var(--m) 0%,var(--md) 100%);color:#fff}.obj.co .hd{color:rgba(255,255,255,.82)}.obj.co .pill{background:rgba(255,255,255,.2);color:#fff}.obj.co b{font-size:18px}
 .rh{display:none}
 .r{display:grid;grid-template-columns:28px 28px minmax(0,1fr) auto;grid-template-areas:"c s t t" ". . v p" ". . b b" ". . o x";column-gap:10px;row-gap:7px;align-items:center;padding:14px;border-top:1px solid var(--ln)}
 .r.kid{background:var(--mx);padding-left:40px}.r.kid .sq{width:22px;height:22px;font-size:11px}
@@ -303,7 +304,7 @@ function vOv(){
     h+='<div class="card pad" style="text-align:center;padding:40px 20px"><div class="pill" style="margin:0 auto 12px;width:44px;height:44px;font-size:20px">◎</div><b style="font-size:17px">OKR belum diisi</b><div class="mut sm" style="margin:6px 0 16px">Manager mengisi Objective dan Key Result perusahaan di tab Plans, lalu KR tiap anggota.</div>'+(isMgr()?'<button class="btn" onclick="goTab(\'pl\')">Buka Plans</button>':'')+'</div>';
     return h;
   }
-  h+='<div class="card"><div class="obj"><span class="pill">◎</span><div><div class="hd">Objective perusahaan</div><b>'+(objOf('')?esc(objOf('')):'<span class="mut">Belum diisi</span>')+'</b></div></div>';
+  h+='<div class="card"><div class="obj co"><span class="pill">◎</span><div><div class="hd">Objective perusahaan</div><b>'+(objOf('')?esc(objOf('')):'<span style="opacity:.75;font-weight:600">Belum diisi</span>')+'</b></div></div>';
   if(co.length){h+=rowHead();co.forEach(function(k){h+=krRow(k,'top');if(S.open[k.id])kidsOf(k.id).forEach(function(c,i,arr){h+=krRow(c,'kid',i===arr.length-1);});});h+=legend();}
   else h+='<div class="pad mut sm" style="border-top:1px solid var(--ln)">Belum ada Key Result perusahaan.</div>';
   h+='</div>';
